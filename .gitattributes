@@ -1,0 +1,2 @@
+# Keep the vendored robot model byte-identical on every OS.
+src/throw_catch/assets/** -text

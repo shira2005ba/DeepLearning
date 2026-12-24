@@ -1,0 +1,27 @@
+[project]
+name = "throw-catch"
+version = "0.1.0"
+description = "Two simulated Franka Panda arms learning to throw and catch a ball (MuJoCo, multi-agent RL)"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "mujoco>=4.2,<5",
+    "numpy>=2",
+    "pillow>=11",
+]
+
+[project.scripts]
+throw-catch-scene = "throw_catch.view:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/throw_catch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
