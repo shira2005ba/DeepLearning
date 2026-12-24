@@ -1,4 +1,4 @@
-"""Open the scene in the MuJoCo viewer, or save a picture of it."""
+"""Open the scene in MuJoCo Studio, or save a picture of it."""
 
 import argparse
 from pathlib import Path
@@ -26,9 +26,9 @@ def main() -> None:
         save_snapshot(model, data, args.snapshot)
         print(f"Saved {args.snapshot}")
     else:
-        from mujoco import viewer
+        from throw_catch.studio import open_viewer
 
-        viewer.launch(model, data)
+        open_viewer(model, data)
 
 
 def save_snapshot(model: mujoco.MjModel, data: mujoco.MjData, path: Path) -> None:

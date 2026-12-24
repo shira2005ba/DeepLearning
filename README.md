@@ -64,8 +64,9 @@ Open the interactive 3D viewer:
 uv run throw-catch-scene
 ```
 
-Drag with the left mouse button to rotate, drag with the right button to move,
-and scroll to zoom. The sliders in the Control panel move the joints.
+This opens MuJoCo Studio. Drag with the left mouse button to rotate and with the
+right button to move. Scroll forward to zoom in and back to zoom out. The sliders
+under **Controls** on the right move the joints.
 
 Or save a picture without opening a window:
 
@@ -99,6 +100,7 @@ arms' base positions are set in `SceneConfig`.
 | --- | --- |
 | `src/throw_catch/scene.py` | Builds the scene: two arms, two cups, the ball |
 | `src/throw_catch/view.py` | The `throw-catch-scene` command |
+| `src/throw_catch/studio.py` | The interactive window |
 | `src/throw_catch/assets/` | The Panda robot model |
 | `tests/` | Automated tests |
 | `pyproject.toml`, `uv.lock` | Dependencies and their exact versions |
