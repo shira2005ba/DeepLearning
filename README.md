@@ -38,7 +38,6 @@ Git fail with "Filename too long".
 ```
 git clone https://github.com/shira2005ba/DeepLearning.git
 cd DeepLearning
-git switch develop
 ```
 
 **3. Install the packages.** This creates a `.venv` folder with the exact
@@ -111,7 +110,7 @@ arms' base positions are set in `SceneConfig`.
 
 ## Working on the project
 
-- Branch from `develop` and open a pull request into `develop`.
+- Work on a branch and open a pull request into `main`.
 - Coding agents read [AGENTS.md](AGENTS.md) and keep it up to date.
 - Add a package with `uv add <name>`, and commit both `pyproject.toml` and
   `uv.lock`.

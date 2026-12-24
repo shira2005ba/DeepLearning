@@ -45,7 +45,7 @@ the last command: the tests do not open the window.
 
 ## Workflow
 
-- Branch from `develop` and open pull requests into `develop`.
+- Work on a branch and open pull requests into `main`.
 - Add packages with `uv add`, and commit `pyproject.toml` together with `uv.lock`.
 - Put generated files in `outputs/`, `runs/` or `checkpoints/`; Git ignores them.
 - Do not edit `src/throw_catch/assets/`. It is an unmodified copy of the MuJoCo
