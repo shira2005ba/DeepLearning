@@ -1,9 +1,13 @@
 """The interactive window: MuJoCo Studio trimmed down to what this project uses."""
 
+from dataclasses import dataclass
+
 import mujoco
 from mujoco.studio import app, launch_native, messages, plugin, sim, ux
 from mujoco.studio.app.inputs import imgui
 from mujoco.studio.viewer_protocol import ViewerConfig
+
+from throw_catch.actions import ACTIONS, ActionPlayer
 
 # In MuJoCo 4.2.0 Studio's default mode crashes on startup ("Target not found"):
 # its Python renderer cannot draw straight to a window. This mode draws to an
@@ -14,12 +18,50 @@ SECTION = int(imgui.TreeNodeFlags.SpanAvailWidth) | int(imgui.TreeNodeFlags.Fram
 OPEN_SECTION = SECTION | int(imgui.TreeNodeFlags.DefaultOpen)
 
 
+@dataclass(frozen=True)
+class ActionEvent(messages.Event):
+    """Sent from the window to the simulation when an action button is pressed."""
+
+    arm: str
+    action: str
+
+
+class ActionPlugin(plugin.SimPlugin):
+    """Runs the actions inside the simulation loop."""
+
+    def __init__(self) -> None:
+        self._player: ActionPlayer | None = None
+
+    @messages.handler
+    def _on_model(self, event: messages.PostModelEvent) -> None:
+        self._player = ActionPlayer(event.model)
+
+    @messages.handler
+    def _on_action(self, event: ActionEvent) -> bool:
+        self._player.start(self.handle.data, event.arm, event.action)
+        return True
+
+    @messages.handler
+    def _on_reset(self, _: messages.ResetEvent) -> None:
+        self._player.stop()
+
+    @messages.handler
+    def _on_pre_step(self, event: messages.PreStepEvent) -> None:
+        self._player.update(event.data)
+
+
 class StudioApp(app.App):
-    """Studio with fewer panels, natural scrolling and a useful Reset.
+    """Studio with one small panel, natural scrolling and a useful Reset.
 
     Studio has no settings for these, so this overrides parts of app.App. Check
     it when upgrading MuJoCo; pyproject.toml pins the version for that reason.
     """
+
+    @messages.handler
+    def _start_dark(self, _: app.InitEvent) -> None:
+        # Studio reopens with the last used theme. Always start dark instead; the
+        # View menu still switches it while the window is open.
+        self.viewer.dispatch(plugin.ThemeEvent(theme=ux.GuiTheme.DARK))
 
     def handle_mouse_events(self) -> None:
         """Scroll forward to zoom in and back to zoom out; Studio does the opposite."""
@@ -57,9 +99,7 @@ class StudioApp(app.App):
                     self._workspace_rect,
                 )
             if self.config.show_options:
-                self._left_panel()
-            if self.config.show_inspector:
-                self._right_panel()
+                self._panel()
             self._forward_single_step()
             if self.config.show_console:
                 self._console()
@@ -75,10 +115,8 @@ class StudioApp(app.App):
             imgui.EndMenu()
         if imgui.BeginMenu("View"):
             config = self.config
-            if imgui.MenuItem("Left panel", "Tab", config.show_options):
+            if imgui.MenuItem("Panel", "Tab", config.show_options):
                 config.show_options = not config.show_options
-            if imgui.MenuItem("Right panel", "Shift+Tab", config.show_inspector):
-                config.show_inspector = not config.show_inspector
             imgui.Separator()
             changed, theme = ux.theme_menu_gui(self.theme)
             if changed:
@@ -86,29 +124,48 @@ class StudioApp(app.App):
             imgui.EndMenu()
         imgui.EndMainMenuBar()
 
-    def _left_panel(self) -> None:
+    def _panel(self) -> None:
         _, self.config.show_options = imgui.Begin("Options", self.config.show_options)
         if imgui.TreeNodeEx("Simulation", OPEN_SECTION):
-            if imgui.Button("Reset"):
-                self.reset_physics()
-            imgui.SetItemTooltip("Back to the ready pose, ball in cup A (Backspace)")
-            imgui.SameLine()
-            if imgui.Button("Center camera"):
-                self.align_camera()
-            ux.step_control_gui(self.step_control_state, self.ux_state)
-            if imgui.Button("Step back"):
-                self._step(-1)
-            imgui.SameLine()
-            if imgui.Button("Step forward"):
-                self._step(1)
-            ux.timeline_scrubber_gui(
-                self.model, self.data, self.step_control_state, self.ux_state
-            )
+            self._simulation_section()
             imgui.TreePop()
-        if imgui.TreeNodeEx("Visualization", SECTION):
-            ux.visualization_gui(self.model, self.viewer.vis_options, self.viewer.camera)
+        for arm, name in (("a", "Left arm"), ("b", "Right arm")):
+            if imgui.TreeNodeEx(name, OPEN_SECTION):
+                for action in ACTIONS:
+                    if imgui.Button(f"{action}##{arm}"):
+                        self.step_control_state.set_pause_state(sim.PauseState.UNPAUSED)
+                        self.viewer.send_to_sim(ActionEvent(arm, action))
+                    if action != ACTIONS[-1]:
+                        imgui.SameLine()
+                imgui.TreePop()
+        if imgui.TreeNodeEx("Joint sliders", SECTION):
+            with self.viewer.send_if_changes(
+                lambda: messages.StateEvent.from_data(
+                    self.model, self.data, int(mujoco.mjtState.mjSTATE_CTRL)
+                )
+            ):
+                ux.controls_gui(self.model, self.data, self.viewer.vis_options)
             imgui.TreePop()
         imgui.End()
+
+    def _simulation_section(self) -> None:
+        if imgui.Button("Reset"):
+            self.reset_physics()
+        imgui.SetItemTooltip("Back to the ready pose, ball in the left cup (Backspace)")
+        imgui.SameLine()
+        if imgui.Button("Center camera"):
+            self.align_camera()
+        ux.step_control_gui(self.step_control_state, self.ux_state)
+        if imgui.Button("Step back"):
+            self._step(-1)
+        imgui.SetItemTooltip("Pause and go back one physics step (0.002 s)")
+        imgui.SameLine()
+        if imgui.Button("Step forward"):
+            self._step(1)
+        imgui.SetItemTooltip("Pause and go forward one physics step (0.002 s)")
+        ux.timeline_scrubber_gui(
+            self.model, self.data, self.step_control_state, self.ux_state
+        )
 
     def _step(self, direction: int) -> None:
         """Pause, then move one recorded state back or forward.
@@ -122,24 +179,6 @@ class StudioApp(app.App):
             self.step_control_state.request_single_step()
         elif index > -self.ux_state.history_size:
             self.ux_state.history_index = index
-
-    def _right_panel(self) -> None:
-        _, self.config.show_inspector = imgui.Begin("Inspector", self.config.show_inspector)
-        if imgui.TreeNodeEx("Joints", SECTION):
-            with self._send_state(mujoco.mjtState.mjSTATE_QPOS):
-                ux.joints_gui(self.model, self.data, self.viewer.vis_options)
-            imgui.TreePop()
-        if imgui.TreeNodeEx("Controls", OPEN_SECTION):
-            with self._send_state(mujoco.mjtState.mjSTATE_CTRL):
-                ux.controls_gui(self.model, self.data, self.viewer.vis_options)
-            imgui.TreePop()
-        imgui.End()
-
-    def _send_state(self, part: mujoco.mjtState):
-        """Pass slider changes made inside the `with` block on to the simulation."""
-        return self.viewer.send_if_changes(
-            lambda: messages.StateEvent.from_data(self.model, self.data, int(part))
-        )
 
     def _console(self) -> None:
         _, self.config.show_console = imgui.Begin("Console", self.config.show_console)
@@ -160,5 +199,5 @@ def open_viewer(model: mujoco.MjModel, data: mujoco.MjData) -> None:
         title="Throw and catch", width=1280, height=800, gfx=GRAPHICS_MODE
     )
     launch_native.run(
-        config, model=model, data=data, plugins=[StudioApp(), *app.SIM_PLUGINS]
+        config, model=model, data=data, plugins=[StudioApp(), ActionPlugin(), *app.SIM_PLUGINS]
     )

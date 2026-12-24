@@ -67,7 +67,7 @@ def build_model(config: SceneConfig = SceneConfig()) -> mujoco.MjModel:
     spec.add_key(name="ready")
 
     model = spec.compile()
-    _fill_ready_keyframe(model, config)
+    _fill_ready_keyframe(model)
     return model
 
 
@@ -75,6 +75,26 @@ def reset(model: mujoco.MjModel, data: mujoco.MjData) -> None:
     """Put both arms in the ready pose with the ball resting in cup A."""
     mujoco.mj_resetDataKeyframe(model, data, model.key("ready").id)
     mujoco.mj_forward(model, data)
+
+
+def put_ball_in_cup(model: mujoco.MjModel, data: mujoco.MjData, arm: str) -> None:
+    """Rest the ball, not moving, on the bottom of an arm's cup."""
+    cup = data.site(f"{arm}_cup_center")
+    up = cup.xmat.reshape(3, 3)[:, 2]
+    half_depth = model.geom(f"{arm}_cup_wall0").size[2]
+    height = model.geom("ball").size[0] - half_depth
+    ball = data.joint("ball_free")
+    ball.qpos = [*(cup.xpos + height * up), 1, 0, 0, 0]
+    ball.qvel = 0
+
+
+def ball_in_cup(model: mujoco.MjModel, data: mujoco.MjData, arm: str) -> bool:
+    """Whether the ball's center is inside an arm's cup."""
+    cup = data.site(f"{arm}_cup_center")
+    offset = cup.xmat.reshape(3, 3).T @ (data.body("ball").xpos - cup.xpos)
+    radius = np.linalg.norm(model.geom(f"{arm}_cup_wall0").pos[:2])
+    half_depth = model.geom(f"{arm}_cup_wall0").size[2]
+    return bool(np.linalg.norm(offset[:2]) < radius and abs(offset[2]) < half_depth)
 
 
 def _add_surroundings(spec: mujoco.MjSpec) -> None:
@@ -198,7 +218,7 @@ def _add_ball(spec: mujoco.MjSpec, config: SceneConfig) -> None:
     )
 
 
-def _fill_ready_keyframe(model: mujoco.MjModel, config: SceneConfig) -> None:
+def _fill_ready_keyframe(model: mujoco.MjModel) -> None:
     data = mujoco.MjData(model)
     for arm in ARMS:
         for i in range(NUM_JOINTS):
@@ -206,11 +226,7 @@ def _fill_ready_keyframe(model: mujoco.MjModel, config: SceneConfig) -> None:
             data.actuator(f"{arm}_actuator{i + 1}").ctrl = READY_QPOS[i]
     mujoco.mj_forward(model, data)
 
-    # Rest the ball on the bottom of cup A, wherever the base pose puts it.
-    cup = data.site("a_cup_center")
-    up = cup.xmat.reshape(3, 3)[:, 2]
-    height = config.ball_radius - config.cup_depth / 2
-    data.joint("ball_free").qpos = [*(cup.xpos + height * up), 1, 0, 0, 0]
+    put_ball_in_cup(model, data, "a")
 
     key = model.key("ready")
     key.qpos[:] = data.qpos
