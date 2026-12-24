@@ -8,8 +8,8 @@ other with multi-agent reinforcement learning. Everything runs in the
 
 ![The simulated scene: two Panda arms holding cups, with the ball in the left cup](docs/scene.png)
 
-**Status:** milestone M1.1, the MuJoCo scene. Next is M1.2, the PettingZoo and
-Gymnasium wrappers.
+**Status:** the MuJoCo scene (milestone M1.1) is done. Next is M1.2, the PettingZoo
+and Gymnasium wrappers.
 
 ## Set up your computer
 
@@ -38,10 +38,8 @@ Git fail with "Filename too long".
 ```
 git clone https://github.com/shira2005ba/DeepLearning.git
 cd DeepLearning
-git switch feature/m1.1-mujoco-setup
+git switch develop
 ```
-
-Skip the last line once this branch is merged into `main`.
 
 **3. Install the packages.** This creates a `.venv` folder with the exact
 versions listed in `uv.lock`.
@@ -113,7 +111,8 @@ arms' base positions are set in `SceneConfig`.
 
 ## Working on the project
 
-- Work on a branch and open a pull request into `main`.
+- Branch from `develop` and open a pull request into `develop`.
+- Coding agents read [AGENTS.md](AGENTS.md) and keep it up to date.
 - Add a package with `uv add <name>`, and commit both `pyproject.toml` and
   `uv.lock`.
 - In PyCharm or VS Code, select the Python interpreter inside `.venv`.
