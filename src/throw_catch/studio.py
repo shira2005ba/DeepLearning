@@ -156,29 +156,9 @@ class StudioApp(app.App):
         if imgui.Button("Center camera"):
             self.align_camera()
         ux.step_control_gui(self.step_control_state, self.ux_state)
-        if imgui.Button("Step back"):
-            self._step(-1)
-        imgui.SetItemTooltip("Pause and go back one physics step (0.002 s)")
-        imgui.SameLine()
-        if imgui.Button("Step forward"):
-            self._step(1)
-        imgui.SetItemTooltip("Pause and go forward one physics step (0.002 s)")
         ux.timeline_scrubber_gui(
             self.model, self.data, self.step_control_state, self.ux_state
         )
-
-    def _step(self, direction: int) -> None:
-        """Pause, then move one recorded state back or forward.
-
-        History index 0 is the newest state and older ones are negative.
-        Stepping forward from the newest state simulates one more step.
-        """
-        self.step_control_state.set_pause_state(sim.PauseState.NORMAL_PAUSED)
-        index = self.ux_state.history_index + direction
-        if index > 0:
-            self.step_control_state.request_single_step()
-        elif index > -self.ux_state.history_size:
-            self.ux_state.history_index = index
 
     def _console(self) -> None:
         _, self.config.show_console = imgui.Begin("Console", self.config.show_console)
