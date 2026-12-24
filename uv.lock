@@ -235,7 +235,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "mujoco", specifier = ">=4.2,<5" },
+    { name = "mujoco", specifier = "==4.2.*" },
     { name = "numpy", specifier = ">=2" },
     { name = "pillow", specifier = ">=11" },
 ]

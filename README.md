@@ -64,9 +64,10 @@ Open the interactive 3D viewer:
 uv run throw-catch-scene
 ```
 
-This opens MuJoCo Studio. Drag with the left mouse button to rotate and with the
+This opens MuJoCo Studio with only the panels we need. Drag with the left mouse button to rotate and with the
 right button to move. Scroll forward to zoom in and back to zoom out. The sliders
-under **Controls** on the right move the joints.
+under **Controls** on the right move the joints. **Reset** (or Backspace) returns
+to the ready pose, and Space pauses.
 
 Or save a picture without opening a window:
 
